@@ -1,0 +1,13 @@
+# dependencies
+node_modules/
+# env
+.env
+*.local
+# build output
+dist/
+# expo
+.expo/
+web-build/
+# logs / os
+*.log
+.DS_Store

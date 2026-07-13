@@ -1,0 +1,301 @@
+{
+  "info": {
+    "name": "Guised Up — Real Connections Feed API",
+    "_postman_id": "b1e7c9a2-3f4d-4c8e-9a1b-guisedup0001",
+    "description": "Full API collection for the Guised Up take-home. Run **Auth > Login** first — its test script auto-saves the JWT into the `token` collection variable, so every other request is authenticated automatically.\n\nBase URL variable: `baseUrl` (default http://localhost:4000/api).\n\nSeeded logins:\n- maya@example.com / password123\n- leo@example.com / password123\n- nina@example.com / password123",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api", "type": "string" },
+    { "key": "healthUrl", "value": "http://localhost:4000/health", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "postId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{healthUrl}}", "host": ["{{healthUrl}}"] },
+        "description": "Liveness check. Not under /api. Returns { status: 'ok' }."
+      },
+      "response": []
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "if (b.token) { pm.collectionVariables.set('token', b.token); }",
+                  "pm.test('returns user + token', () => {",
+                  "  pm.expect(b).to.have.property('token');",
+                  "  pm.expect(b.user).to.have.property('id');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"aarav\",\n  \"email\": \"aarav@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Create a new account. Returns { user, token }. Duplicate email/username → 409."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('token', b.token);",
+                  "pm.test('token saved', () => pm.expect(b.token).to.be.a('string'));",
+                  "console.log('Token saved to {{token}}');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"maya@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login with a seeded user. The test script auto-saves the JWT into {{token}}."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Posts",
+      "item": [
+        {
+          "name": "Create Post",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "if (b.id) { pm.collectionVariables.set('postId', b.id); }",
+                  "pm.test('has authenticityScore', () => pm.expect(b).to.have.property('authenticityScore'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Got lost in Lisbon today and stumbled into the best little pastry shop. No plan, just wandering.\",\n  \"imageUrl\": null,\n  \"hasFilter\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts"]
+            },
+            "description": "Create a post. Server auto-computes authenticity and generates + stores the embedding in one transaction. Saves the new id into {{postId}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Post (spammy — low authenticity)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"BUY NOW!!! amazing deals #ad #sponsored #discount #sale http://spam.example\",\n  \"imageUrl\": \"https://img.example/promo.jpg\",\n  \"hasFilter\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts"]
+            },
+            "description": "Demonstrates the authenticity signal: filtered image + hashtag stuffing + link → low authenticityScore."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Feed",
+      "item": [
+        {
+          "name": "Get Feed (page 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('paginated shape', () => {",
+                  "  pm.expect(b).to.have.property('items');",
+                  "  pm.expect(b).to.have.property('hasMore');",
+                  "});",
+                  "if (b.items && b.items[0]) { pm.collectionVariables.set('postId', b.items[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/feed?page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["feed"],
+              "query": [{ "key": "page", "value": "1" }]
+            },
+            "description": "Personalized ranked feed (authenticity + relationship + semantic + recency), 20 per page. Each item includes a scoreBreakdown."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Search",
+      "item": [
+        {
+          "name": "Semantic Search",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('returns items with similarity', () => {",
+                  "  pm.expect(b).to.have.property('items');",
+                  "  if (b.items[0]) pm.expect(b.items[0]).to.have.property('similarity');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/search?q=funny travel stories from last week",
+              "host": ["{{baseUrl}}"],
+              "path": ["search"],
+              "query": [{ "key": "q", "value": "funny travel stories from last week" }]
+            },
+            "description": "Natural-language semantic search. Embeds the query and returns top-10 by cosine similarity."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Interactions",
+      "item": [
+        {
+          "name": "React to Post",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postId\": \"{{postId}}\",\n  \"type\": \"reaction\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/interactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["interactions"]
+            },
+            "description": "Log a reaction. Feeds the relationship-depth signal. Uses {{postId}} captured from Get Feed / Create Post."
+          },
+          "response": []
+        },
+        {
+          "name": "View Post",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postId\": \"{{postId}}\",\n  \"type\": \"view\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/interactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["interactions"]
+            },
+            "description": "Log a view (idempotent per user/post — repeated views count once)."
+          },
+          "response": []
+        },
+        {
+          "name": "Reply to Post",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postId\": \"{{postId}}\",\n  \"type\": \"reply\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/interactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["interactions"]
+            },
+            "description": "Log a reply — the strongest relationship-depth signal."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

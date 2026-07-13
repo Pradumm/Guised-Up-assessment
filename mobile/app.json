@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Guised Up",
+    "slug": "guised-up",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "guisedup",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0E0F13"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": { "supportsTablet": true },
+    "android": { "package": "com.guisedup.app" },
+    "extra": {
+      "apiBaseUrl": ""
+    }
+  }
+}
